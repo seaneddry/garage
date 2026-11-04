@@ -8,7 +8,7 @@ function fail(error: { message: string } | null): never | void {
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 
 // ------------------------------------------------------------------ vehicles
-const VEHICLE_COLS = 'id,make,model,variant,year,plate,tank_litres,fuel_grade,photo_path,is_default,archived';
+const VEHICLE_COLS = 'id,make,model,variant,year,plate,tank_litres,fuel_grade,consumption_l100,consumption_mode,fuel_price,photo_path,is_default,archived';
 
 export async function listVehicles(): Promise<Vehicle[]> {
   const { data, error } = await supabase
@@ -17,7 +17,7 @@ export async function listVehicles(): Promise<Vehicle[]> {
     .order('is_default', { ascending: false })
     .order('created_at');
   fail(error);
-  return (data ?? []).map((v) => ({ ...v, tank_litres: num(v.tank_litres) })) as Vehicle[];
+  return (data ?? []).map((v) => ({ ...v, tank_litres: num(v.tank_litres), consumption_l100: num(v.consumption_l100), fuel_price: num(v.fuel_price) })) as Vehicle[];
 }
 
 export async function saveVehicle(id: string | null, input: VehicleInput, makeDefault: boolean): Promise<string> {

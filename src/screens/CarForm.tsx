@@ -5,8 +5,11 @@ import { ConfirmSheet } from '../components/ConfirmSheet';
 import { Icon } from '../components/Icon';
 import { ErrorNotice } from '../components/States';
 import { useToast } from '../components/Toast';
-import { deleteVehicle, removeVehiclePhoto, saveVehicle, setDefaultVehicle, uploadVehiclePhoto } from '../api';
-import { errorMessage, useBump } from '../lib/useQuery';
+import { deleteVehicle, listCosts, removeVehiclePhoto, saveVehicle, setDefaultVehicle, uploadVehiclePhoto } from '../api';
+import { errorMessage, useBump, useQuery } from '../lib/useQuery';
+import { fuelBasis } from '../lib/fuelcost';
+import { shortDate } from '../lib/format';
+import type { Cost } from '../types';
 import { usePhotoUrl, useVehicle } from '../lib/vehicle';
 import { FUEL_GRADES } from '../lib/kinds';
 
@@ -26,6 +29,11 @@ export function CarForm() {
   const [year, setYear] = useState('');
   const [plate, setPlate] = useState('');
   const [tank, setTank] = useState('');
+  const [useMode, setUseMode] = useState<'auto' | 'manual'>('auto');
+  const [useText, setUseText] = useState('');
+  const [priceText, setPriceText] = useState('');
+  const costs = useQuery(() => (car ? listCosts(car.id) : Promise.resolve([] as Cost[])), [car?.id]);
+  const basis = fuelBasis(car, costs.data);
   const [grade, setGrade] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,11 +51,19 @@ export function CarForm() {
     setPlate(car.plate ?? '');
     setTank(car.tank_litres ? String(car.tank_litres) : '');
     setGrade(car.fuel_grade ?? '');
+    setUseMode(car.consumption_mode);
+    setUseText(car.consumption_l100 !== null ? String(car.consumption_l100) : '');
+    setPriceText(car.fuel_price !== null ? car.fuel_price.toFixed(2) : '');
   }, [car]);
 
   const yearN = year.trim() === '' ? null : Number(year);
   const tankN = tank.trim() === '' ? null : Number(tank);
+  const useN = useText.trim() === '' ? null : Number(useText);
+  const priceN = priceText.trim() === '' ? null : Number(priceText);
   const valid =
+    (useN === null || (Number.isFinite(useN) && useN > 0 && useN < 50)) &&
+    (priceN === null || (Number.isFinite(priceN) && priceN > 0 && priceN < 20)) &&
+    (useMode === 'auto' || useN !== null) &&
     make.trim() !== '' &&
     model.trim() !== '' &&
     (yearN === null || (Number.isInteger(yearN) && yearN >= 1950 && yearN <= 2100)) &&
@@ -73,6 +89,9 @@ export function CarForm() {
           plate: plate.trim().toUpperCase() || null,
           tank_litres: tankN,
           fuel_grade: grade || null,
+          consumption_l100: useN !== null ? Math.round(useN * 10) / 10 : null,
+          consumption_mode: useMode,
+          fuel_price: priceN !== null ? Math.round(priceN * 100) / 100 : null,
         },
         vehicles.length === 0,
       );
@@ -238,6 +257,43 @@ export function CarForm() {
                 {g}
               </button>
             ))}
+          </div>
+        </div>
+
+        <div className="group">
+          <div className="group-header">Fuel estimates for trips</div>
+          <div className="segmented segmented-2" role="group" aria-label="Consumption to use">
+            <button aria-pressed={useMode === 'auto'} onClick={() => setUseMode('auto')}>
+              From my fill-ups
+            </button>
+            <button aria-pressed={useMode === 'manual'} onClick={() => setUseMode('manual')}>
+              My own figure
+            </button>
+          </div>
+          <div className="group-body">
+            <label className="row-input">
+              <span className="row-label">Typical L/100 km</span>
+              <input
+                inputMode="decimal"
+                placeholder={useMode === 'manual' ? 'e.g. 7.5' : 'Optional'}
+                value={useText}
+                onChange={(e) => setUseText(e.target.value)}
+              />
+            </label>
+            <label className="row-input">
+              <span className="row-label">Fuel price (RM/L)</span>
+              <input inputMode="decimal" placeholder="Until your first fill-up" value={priceText} onChange={(e) => setPriceText(e.target.value)} />
+            </label>
+          </div>
+          <div className="group-footer">
+            {useMode === 'auto'
+              ? basis.measured
+                ? `Measured: ${basis.measured.l100.toFixed(1)} L/100 km over your last ${basis.measured.fills} full-tank fills (${Math.round(basis.measured.km).toLocaleString('en-MY')} km). Used for trip estimates.`
+                : 'Measured from full-tank fill-ups with odometer readings once there are about 300 km of them. Until then, the typical figure above is used: take it from the car\'s trip computer.'
+              : 'Trip estimates use your figure, even when fill-ups give a different one.'}{' '}
+            {basis.priceSource === 'last' && basis.lastFill
+              ? `Price: what you last paid, RM${basis.price!.toFixed(2)}/L on ${shortDate(basis.lastFill.on)}.`
+              : 'Price: what you last paid per litre, once you log a fill-up with litres.'}
           </div>
         </div>
 

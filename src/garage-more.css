@@ -585,3 +585,29 @@ button.action-chip {
     display: table-cell;
   }
 }
+
+/* ------------------------------------------------ fuel estimates */
+.fuel-est {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-hi), var(--glass-shadow);
+}
+.fuel-est-main {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.fuel-est-sub {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.fuel-est-vs {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}

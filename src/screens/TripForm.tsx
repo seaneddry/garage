@@ -11,6 +11,10 @@ import { guessExtraKind, officeOf, placeAt, placeName, roadKm, tripClaim, tripDe
 import { parseAmount, rm } from '../lib/format';
 import { klDate } from '../lib/geo';
 import { tripKm } from '../lib/trips';
+import { basisLine, fuelBasis, fuelFor } from '../lib/fuelcost';
+import { shortDate } from '../lib/format';
+import { listCosts } from '../api';
+import type { Cost } from '../types';
 import { latestReading } from '../lib/stats';
 import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { useVehicle } from '../lib/vehicle';
@@ -40,6 +44,7 @@ export function TripForm() {
   const toast = useToast();
   const bump = useBump();
   const { vehicle } = useVehicle();
+  const costs = useQuery(() => (vehicle ? listCosts(vehicle.id) : Promise.resolve([] as Cost[])), [vehicle?.id]);
   const existing = useQuery(() => (isNew ? Promise.resolve(null) : getTrip(id!)), [id]);
   const readings = useQuery(() => (isNew && vehicle ? listReadings(vehicle.id) : Promise.resolve([])), [isNew, vehicle?.id]);
 
@@ -231,6 +236,9 @@ export function TripForm() {
   const waiting = !isNew && !t && !existing.error;
   const rate = settings.data?.claim_rate ?? null;
   const claimNowKm = claimTyped ?? (dest ? fromOffice : null) ?? (t ? tripKm(t) : fromOdo) ?? 0;
+  const drivenKm = distN ?? fromOdo ?? t?.distance_km ?? null;
+  const basis = fuelBasis(vehicle, costs.data);
+  const fuel = fuelFor(drivenKm, basis);
   const claim = t ? tripClaim({ ...t, purpose: 'work', claim_km: claimNowKm }, extras.data ?? [], rate) : null;
 
   return (
@@ -473,6 +481,43 @@ export function TripForm() {
                 {t?.source === 'shortcut' && t.distance_km === null ? 'CarPlay trips record the time and place; add the km or both odometer readings. ' : ''}
                 Fill in either the distance or both odometer readings. The end odometer also updates the odometer on your Garage card.
                 {s !== null && e !== null && e < s ? <strong className="is-bad-text"> The end odometer is lower than the start.</strong> : null}
+              </div>
+            </div>
+
+            <div className="group">
+              <div className="group-header">Fuel estimate</div>
+              <div className="fuel-est">
+                {fuel ? (
+                  <>
+                    <span className="fuel-est-main num">
+                      ≈ {fuel.litres.toFixed(1)} L{fuel.cost !== null ? ` · ≈ ${rm(fuel.cost)}` : ''}
+                    </span>
+                    <span className="fuel-est-sub">for {drivenKm!.toFixed(1)} km driven</span>
+                    {purpose === 'work' && claim && rate !== null && fuel.cost !== null ? (
+                      <span className={`fuel-est-vs ${claim.mileage >= fuel.cost ? 'is-good-text' : 'is-bad-text'}`}>
+                        Mileage claim {rm(claim.mileage)} vs fuel ≈ {rm(fuel.cost)}:{' '}
+                        {claim.mileage >= fuel.cost ? `${rm(claim.mileage - fuel.cost)} ahead` : `${rm(fuel.cost - claim.mileage)} short`}
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="fuel-est-sub">
+                    {drivenKm === null
+                      ? 'Add the distance to see the fuel it used.'
+                      : basis.l100 === null
+                        ? 'Needs a consumption figure: log full-tank fill-ups with the odometer, or set a typical L/100 km on the car.'
+                        : 'Add a distance to estimate.'}
+                  </span>
+                )}
+              </div>
+              <div className="group-footer">
+                {basisLine(basis, shortDate)}.
+                {vehicle ? (
+                  <>
+                    {' '}
+                    <Link to={`/settings/car/${vehicle.id}`}>Change</Link>
+                  </>
+                ) : null}
               </div>
             </div>
 

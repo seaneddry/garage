@@ -9,6 +9,12 @@ export interface Vehicle {
   plate: string | null;
   tank_litres: number | null;
   fuel_grade: string | null;
+  /** Typical L/100 km, typed in (trip computer or spec). */
+  consumption_l100: number | null;
+  /** auto: measured from fill-ups when there's enough, else the typed figure. */
+  consumption_mode: 'auto' | 'manual';
+  /** RM per litre for estimates before the car has a fill-up with litres. */
+  fuel_price: number | null;
   photo_path: string | null;
   is_default: boolean;
   archived: boolean;
