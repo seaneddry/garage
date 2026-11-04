@@ -293,7 +293,7 @@ export async function deleteWorkshop(id: string): Promise<void> {
 
 // -------------------------------------------------------------------- trips
 const TRIP_COLS =
-  'id,vehicle_id,started_at,ended_at,start_odo,end_odo,distance_km,distance_source,purpose,client,notes,start_lat,start_lng,end_lat,end_lng,source,dest_label,dest_lat,dest_lng,office_km,claim_return,claim_km,claim_source,place_id,auto_tagged';
+  'id,vehicle_id,started_at,ended_at,start_odo,end_odo,distance_km,distance_source,purpose,client,notes,start_lat,start_lng,end_lat,end_lng,source,dest_label,dest_lat,dest_lng,office_km,claim_return,claim_km,claim_source,claim_leg,place_id,auto_tagged';
 
 function toTrip(r: Record<string, unknown>): Trip {
   return { ...(r as unknown as Trip), distance_km: num(r.distance_km), office_km: num(r.office_km), claim_km: num(r.claim_km) };
@@ -328,10 +328,10 @@ export async function saveTrip(id: string | null, input: Partial<TripInput>): Pr
 }
 
 // ------------------------------------------------------------------- places
-const PLACE_COLS = 'id,kind,name,address,lat,lng,radius_m,office_km';
+const PLACE_COLS = 'id,kind,name,address,lat,lng,radius_m,office_km,back_km';
 
 function toPlace(r: Record<string, unknown>): Place {
-  return { ...(r as unknown as Place), office_km: num(r.office_km) };
+  return { ...(r as unknown as Place), office_km: num(r.office_km), back_km: num(r.back_km) };
 }
 
 export async function listSavedPlaces(): Promise<Place[]> {

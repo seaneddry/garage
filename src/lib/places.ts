@@ -116,6 +116,27 @@ export function tripDestination(t: Trip, office: Pt): Pt | null {
   return kmBetween(office, far) < 0.3 ? null : far;
 }
 
+export type Leg = 'out' | 'back';
+
+/**
+ * Which way a work trip went relative to its destination: out (office → destination) when it
+ * ended there, back (destination → office) when it started there.
+ */
+export function tripLeg(t: Trip, dest: Pt | null): Leg {
+  if (t.claim_leg) return t.claim_leg;
+  if (!dest) return 'out';
+  const start = t.start_lat !== null && t.start_lng !== null ? { lat: t.start_lat, lng: t.start_lng } : null;
+  const end = t.end_lat !== null && t.end_lng !== null ? { lat: t.end_lat, lng: t.end_lng } : null;
+  if (start && end) return kmBetween(dest, start) < kmBetween(dest, end) ? 'back' : 'out';
+  if (start && !end) return kmBetween(dest, start) < 0.3 ? 'back' : 'out';
+  return 'out';
+}
+
+/** Road km office → destination (out) or destination → office (back). */
+export function legKm(office: Pt, dest: Pt, leg: Leg): Promise<number> {
+  return leg === 'out' ? roadKm(office, dest) : roadKm(dest, office);
+}
+
 export interface ClaimFields {
   dest_label: string | null;
   dest_lat: number;
@@ -123,19 +144,38 @@ export interface ClaimFields {
   office_km: number;
   claim_km: number;
   claim_source: 'office';
+  claim_leg: Leg;
 }
 
-/** Office ↔ destination by road, ready to save on the trip. */
-export async function officeClaim(office: Pt, dest: Pt, label: string | null, roundTrip: boolean): Promise<ClaimFields> {
-  const [km, name] = await Promise.all([roadKm(office, dest), label ? Promise.resolve(label) : placeName(dest).catch(() => null)]);
+/**
+ * The claim for a work trip, measured by road in the direction it went. A round trip adds
+ * both directions, since they're often different distances.
+ */
+export async function officeClaim(office: Pt, dest: Pt, label: string | null, roundTrip: boolean, leg: Leg): Promise<ClaimFields> {
+  const other: Leg = leg === 'out' ? 'back' : 'out';
+  const [km, otherKm, name] = await Promise.all([
+    legKm(office, dest, leg),
+    roundTrip ? legKm(office, dest, other) : Promise.resolve(0),
+    label ? Promise.resolve(label) : placeName(dest).catch(() => null),
+  ]);
   return {
     dest_label: name,
     dest_lat: dest.lat,
     dest_lng: dest.lng,
     office_km: km,
-    claim_km: Math.round(km * (roundTrip ? 2 : 1) * 10) / 10,
+    claim_km: Math.round((km + otherKm) * 10) / 10,
     claim_source: 'office',
+    claim_leg: leg,
   };
+}
+
+/**
+ * Office-measured claims from before trips recorded their direction: return legs were
+ * measured office → destination, and round trips as twice one way. These need measuring again.
+ */
+export function needsRemeasure(t: Trip, office: Pt): boolean {
+  if (t.purpose !== 'work' || t.claim_source !== 'office' || t.claim_leg) return false;
+  return t.claim_return || tripLeg(t, tripDestination(t, office)) === 'back';
 }
 
 /** The km a work trip claims: the office-based figure once worked out, else the real drive. */

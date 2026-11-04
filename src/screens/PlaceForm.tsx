@@ -64,11 +64,17 @@ export function PlaceForm() {
     setBusy(true);
     setError(null);
     try {
+      // Both directions: office → client and client → office are often different by road.
       let office_km = existing?.office_km ?? null;
-      if (kind === 'client' && office && (moved || office_km === null)) {
-        office_km = await roadKm(office, point).catch(() => null);
+      let back_km = existing?.back_km ?? null;
+      if (kind === 'client' && office) {
+        if (moved || office_km === null) office_km = await roadKm(office, point).catch(() => null);
+        if (moved || back_km === null) back_km = await roadKm(point, office).catch(() => null);
       }
-      if (kind !== 'client') office_km = null;
+      if (kind !== 'client') {
+        office_km = null;
+        back_km = null;
+      }
       const pid = await savePlace(isNew ? null : id!, {
         kind,
         name: name.trim(),
@@ -77,12 +83,14 @@ export function PlaceForm() {
         lng: point.lng,
         radius_m: radius,
         office_km,
+        back_km,
       });
       // A new office location: re-measure every client from it.
       if (kind === 'office' && moved) {
         for (const c of (places.data ?? []).filter((p) => p.kind === 'client')) {
-          const km = await roadKm(point, c).catch(() => null);
-          await savePlace(c.id, { office_km: km });
+          const there = await roadKm(point, c).catch(() => null);
+          const back = await roadKm(c, point).catch(() => null);
+          await savePlace(c.id, { office_km: there, back_km: back });
         }
       }
       bump();
@@ -222,7 +230,8 @@ export function PlaceForm() {
 
             {kind === 'client' && existing?.office_km !== null && existing?.office_km !== undefined && !moved ? (
               <div className="notice">
-                {existing.office_km.toFixed(1)} km from {office?.label ?? 'the office'} by road. Each trip here claims this, one way.
+                By road: {existing.office_km.toFixed(1)} km from {office?.label ?? 'the office'} to here
+                {existing.back_km !== null ? `, ${existing.back_km.toFixed(1)} km back` : ''}. Trips here claim the way they went.
               </div>
             ) : null}
             {kind === 'client' && !office ? <div className="notice">Set your office too, so trips here can be claimed from it.</div> : null}

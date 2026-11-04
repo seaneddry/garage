@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Screen } from '../components/Screen';
 import { Icon } from '../components/Icon';
@@ -7,7 +7,7 @@ import { useToast } from '../components/Toast';
 import { listSavedPlaces, listTrips, savePlace } from '../api';
 import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { useVehicle } from '../lib/vehicle';
-import { placeName, suggestPlaces, type Suggestion } from '../lib/places';
+import { placeName, roadKm, suggestPlaces, type Suggestion } from '../lib/places';
 import type { Place, Trip } from '../types';
 
 function newPlaceUrl(kind: Place['kind'], s?: { lat: number; lng: number; name?: string }) {
@@ -52,9 +52,28 @@ export function Places() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [suggestions]);
 
+  // Clients saved before both directions were kept: measure the way back once.
+  const backfilled = useRef(false);
+  useEffect(() => {
+    if (backfilled.current || !places.data || !office) return;
+    const todo = places.data.filter((p) => p.kind === 'client' && p.back_km === null);
+    if (!todo.length) return;
+    backfilled.current = true;
+    void (async () => {
+      for (const c of todo) {
+        const back = await roadKm(c, office).catch(() => null);
+        const there = c.office_km ?? (await roadKm(office, c).catch(() => null));
+        if (back !== null) await savePlace(c.id, { back_km: back, office_km: there }).catch(() => undefined);
+      }
+      bump();
+      places.reload();
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [places.data, office?.lat, office?.lng]);
+
   async function notWork(s: Suggestion, name: string) {
     try {
-      await savePlace(null, { kind: 'other', name, lat: s.lat, lng: s.lng, radius_m: 200, address: null, office_km: null });
+      await savePlace(null, { kind: 'other', name, lat: s.lat, lng: s.lng, radius_m: 200, address: null, office_km: null, back_km: null });
       bump();
       places.reload();
       toast("Got it, it won't be suggested again");
@@ -127,7 +146,7 @@ export function Places() {
                   const n = tripsAt(c.id);
                   return row(
                     c,
-                    [c.office_km !== null ? `${c.office_km.toFixed(1)} km from office` : office ? 'distance not measured' : null, n ? `${n} trip${n === 1 ? '' : 's'}` : null]
+                    [c.office_km !== null ? `${c.office_km.toFixed(1)} km there${c.back_km !== null ? ` · ${c.back_km.toFixed(1)} back` : ''}` : office ? 'distance not measured' : null, n ? `${n} trip${n === 1 ? '' : 's'}` : null]
                       .filter(Boolean)
                       .join(' · ') || 'Client',
                   );

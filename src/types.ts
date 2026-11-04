@@ -122,8 +122,10 @@ export interface Place {
   lat: number;
   lng: number;
   radius_m: number;
-  /** Road km from the office (clients). */
+  /** Road km office → here (clients). */
   office_km: number | null;
+  /** Road km here → office (clients). */
+  back_km: number | null;
 }
 
 export type PlaceInput = Omit<Place, 'id'>;
@@ -172,6 +174,8 @@ export interface Trip {
   claim_km: number | null;
   claim_source: 'office' | 'manual' | null;
   place_id: string | null;
+  /** out: office → destination; back: destination → office. Null on older trips. */
+  claim_leg: 'out' | 'back' | null;
   /** Tagged Work because it started or ended at a saved client. */
   auto_tagged: boolean;
 }

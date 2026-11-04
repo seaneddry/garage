@@ -14,7 +14,7 @@ import { latestReading, monthPeriod } from '../lib/stats';
 import { currentFix, klDate, minutesBetween, timeLabel, watchDistance } from '../lib/geo';
 import { shareOrDownload, toCsv } from '../lib/csv';
 import { tripKm } from '../lib/trips';
-import { claimKm, officeClaim, officeOf, tripClaim, tripDestination } from '../lib/places';
+import { claimKm, needsRemeasure, officeClaim, officeOf, tripClaim, tripDestination, tripLeg } from '../lib/places';
 import type { Trip } from '../types';
 
 const LIVE_KEY = 'garage.liveTrip';
@@ -158,8 +158,13 @@ export function Trips() {
   const rate = settings.data?.claim_rate ?? null;
   const missingKm = work.filter((t) => claimKm(t) === null).length;
   const office = officeOf(places.data);
-  // Work trips whose claim can be measured from the office but hasn't been yet.
-  const toMeasure = office ? work.filter((t) => t.claim_km === null && tripDestination(t, office)) : [];
+  // Work trips (any month) whose claim can be measured from the office but hasn't been,
+  // or was measured the wrong way round before trips recorded their direction.
+  const toMeasure = office
+    ? (trips.data ?? []).filter(
+        (t) => t.purpose === 'work' && tripDestination(t, office) && ((t.claim_km === null && t.claim_source !== 'manual') || needsRemeasure(t, office)),
+      )
+    : [];
   const [measuring, setMeasuring] = useState(false);
 
   async function measureAll() {
@@ -169,10 +174,10 @@ export function Trips() {
     try {
       for (const t of toMeasure) {
         const dest = tripDestination(t, office)!;
-        await saveTrip(t.id, await officeClaim(office, dest, t.dest_label, t.claim_return));
+        await saveTrip(t.id, await officeClaim(office, dest, t.dest_label, t.claim_return, tripLeg(t, dest)));
         done++;
       }
-      toast(`Measured ${done} trip${done === 1 ? '' : 's'} from the office`);
+      toast(`Updated ${done} work-trip claim${done === 1 ? '' : 's'}`);
     } catch (e) {
       toast(done ? `Measured ${done}, then: ${errorMessage(e)}` : errorMessage(e));
     } finally {
@@ -349,7 +354,7 @@ export function Trips() {
         ) : null}
         {toMeasure.length > 0 ? (
           <button className="button button-secondary button-block" disabled={measuring} onClick={() => void measureAll()}>
-            {measuring ? 'Measuring…' : `Measure ${toMeasure.length} work trip${toMeasure.length === 1 ? '' : 's'} from office`}
+            {measuring ? 'Measuring…' : `Update ${toMeasure.length} work-trip claim${toMeasure.length === 1 ? '' : 's'}`}
           </button>
         ) : null}
         {missingKm > 0 ? (

@@ -611,3 +611,10 @@ button.action-chip {
   font-size: 14px;
   font-weight: 600;
 }
+.row-leg {
+  gap: 12px;
+}
+.row-leg .segmented {
+  flex: none;
+  width: 230px;
+}

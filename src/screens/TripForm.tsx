@@ -7,7 +7,7 @@ import { useToast } from '../components/Toast';
 import { addTripExtra, deleteTrip, getSettings, getTrip, linkTripExtra, listSavedPlaces, listReadings, listTripExtras, listUnclaimedTolls, saveTrip, unlinkTripExtra } from '../api';
 import { PlacePicker } from '../components/PlacePicker';
 import { Icon } from '../components/Icon';
-import { guessExtraKind, officeOf, placeAt, placeName, roadKm, tripClaim, tripDestination, type Pt } from '../lib/places';
+import { guessExtraKind, legKm, officeOf, placeAt, placeName, tripClaim, tripDestination, tripLeg, type Leg, type Pt } from '../lib/places';
 import { parseAmount, rm } from '../lib/format';
 import { klDate } from '../lib/geo';
 import { tripKm } from '../lib/trips';
@@ -70,7 +70,10 @@ export function TripForm() {
   const [extraLabel, setExtraLabel] = useState('');
   const [extraBusy, setExtraBusy] = useState(false);
   const [dest, setDest] = useState<(Pt & { label: string | null }) | null>(null);
-  const [officeKm, setOfficeKm] = useState<number | null>(null);
+  // Road km each way between the office and the destination, filled in as needed.
+  const [outKm, setOutKm] = useState<number | null>(null);
+  const [backKm, setBackKm] = useState<number | null>(null);
+  const [leg, setLeg] = useState<Leg>('out');
   const [roundTrip, setRoundTrip] = useState(false);
   const [claimText, setClaimText] = useState('');
   const [picking, setPicking] = useState(false);
@@ -94,44 +97,73 @@ export function TripForm() {
     setStartOdo(t.start_odo !== null ? String(t.start_odo) : '');
     setEndOdo(t.end_odo !== null ? String(t.end_odo) : '');
     setNotes(t.notes ?? '');
-    if (t.dest_lat !== null && t.dest_lng !== null) setDest({ lat: t.dest_lat, lng: t.dest_lng, label: t.dest_label });
-    setOfficeKm(t.office_km);
+    const d = t.dest_lat !== null && t.dest_lng !== null ? { lat: t.dest_lat, lng: t.dest_lng, label: t.dest_label } : null;
+    if (d) setDest(d);
+    const l = tripLeg(t, d);
+    setLeg(l);
+    // Older trips measured every claim office → destination, whichever way they went.
+    if (t.claim_source === 'office' && t.office_km !== null) {
+      if (t.claim_leg === 'back') setBackKm(t.office_km);
+      else setOutKm(t.office_km); // 'out', or an older trip (measured office → destination)
+    }
     setRoundTrip(t.claim_return);
     setClaimText(t.claim_source === 'manual' && t.claim_km !== null ? String(t.claim_km) : '');
   }, [existing.data]);
 
-  async function measure(to: Pt & { label: string | null }) {
+  /** A new destination: forget distances measured for the old one. */
+  function pickDest(to: Pt & { label: string | null }) {
     setDest(to);
     setPicking(false);
     setClaimError(null);
-    if (!office) return;
-    // A saved client already knows its distance from the office.
-    const saved = placeAt(clients, to, ['client']);
-    if (saved && saved.office_km !== null) {
-      setOfficeKm(saved.office_km);
-      return;
-    }
-    setMeasuring(true);
-    try {
-      setOfficeKm(await roadKm(office, to));
-    } catch (err) {
-      setOfficeKm(null);
-      setClaimError(errorMessage(err));
-    } finally {
-      setMeasuring(false);
-    }
+    setOutKm(null);
+    setBackKm(null);
   }
 
-  // A work trip with GPS ends: measure from the office to the far end straight away.
+  // Measure whichever direction(s) the claim needs and we don't have yet.
+  useEffect(() => {
+    if (purpose !== 'work' || !office || !dest || measuring) return;
+    const need: Leg[] = [];
+    if ((leg === 'out' || roundTrip) && outKm === null) need.push('out');
+    if ((leg === 'back' || roundTrip) && backKm === null) need.push('back');
+    if (!need.length) return;
+    const saved = placeAt(clients, dest, ['client']);
+    let live = true;
+    setMeasuring(true);
+    setClaimError(null);
+    void (async () => {
+      try {
+        for (const l of need) {
+          // A saved client already knows both distances.
+          const known = l === 'out' ? saved?.office_km : saved?.back_km;
+          const km = known ?? (await legKm(office, dest, l));
+          if (!live) return;
+          if (l === 'out') setOutKm(km);
+          else setBackKm(km);
+        }
+      } catch (err) {
+        if (live) setClaimError(errorMessage(err));
+      } finally {
+        if (live) setMeasuring(false);
+      }
+    })();
+    return () => {
+      live = false;
+      setMeasuring(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [purpose, office?.lat, office?.lng, dest, leg, roundTrip, outKm, backKm, places.data]);
+
+  // A work trip with GPS: the destination is whichever end is further from the office.
   useEffect(() => {
     const t = existing.data;
     if (purpose !== 'work' || !office || !t || dest || autoMeasured.current) return;
     const far = tripDestination(t, office);
     if (!far) return;
     autoMeasured.current = true;
+    setLeg(tripLeg(t, far));
     void (async () => {
       const label = await placeName(far).catch(() => null);
-      await measure({ ...far, label });
+      pickDest({ ...far, label });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [purpose, office?.lat, office?.lng, existing.data, dest]);
@@ -150,7 +182,12 @@ export function TripForm() {
   const fromOdo = s !== null && e !== null && e > s ? e - s : null;
   const distN = distance.trim() === '' ? null : Number(distance);
   const claimTyped = claimText.trim() === '' ? null : Number(claimText);
-  const fromOffice = officeKm !== null ? Math.round(officeKm * (roundTrip ? 2 : 1) * 10) / 10 : null;
+  const oneWay = leg === 'out' ? outKm : backKm;
+  const fromOffice = roundTrip
+    ? outKm !== null && backKm !== null
+      ? Math.round((outKm + backKm) * 10) / 10
+      : null
+    : oneWay;
   const valid = (claimTyped === null || (Number.isFinite(claimTyped) && claimTyped >= 0)) && Boolean(started) && (distN === null || (Number.isFinite(distN) && distN >= 0)) && Boolean(vehicle);
 
   async function save() {
@@ -177,7 +214,8 @@ export function TripForm() {
         dest_label: dest?.label ?? null,
         dest_lat: dest?.lat ?? null,
         dest_lng: dest?.lng ?? null,
-        office_km: dest ? officeKm : null,
+        office_km: dest ? oneWay : null,
+        claim_leg: dest ? leg : null,
         claim_return: roundTrip,
         claim_km: claimTyped ?? (dest ? fromOffice : null),
         claim_source: claimTyped !== null ? 'manual' : dest && fromOffice !== null ? 'office' : null,
@@ -310,13 +348,26 @@ export function TripForm() {
                       Destination
                       <span className="row-sub">{dest ? dest.label ?? `${dest.lat.toFixed(5)}, ${dest.lng.toFixed(5)}` : 'Where the work was'}</span>
                     </span>
-                    <span className="row-value">{measuring ? 'Measuring…' : officeKm !== null && dest ? `${officeKm.toFixed(1)} km` : picking ? 'Close' : dest ? '' : 'Pick'}</span>
+                    <span className="row-value">{measuring ? 'Measuring…' : oneWay !== null && dest ? `${oneWay.toFixed(1)} km` : picking ? 'Close' : dest ? '' : 'Pick'}</span>
                     <Icon name="chevron-right" size={18} />
                   </button>
+                  {dest && !roundTrip ? (
+                    <div className="row row-leg">
+                      <span className="row-label">Direction</span>
+                      <div className="segmented segmented-2 segmented-small" role="group" aria-label="Direction">
+                        <button aria-pressed={leg === 'out'} onClick={() => setLeg('out')}>
+                          To client
+                        </button>
+                        <button aria-pressed={leg === 'back'} onClick={() => setLeg('back')}>
+                          Back to office
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
                   <label className="row">
                     <span className="row-label">
                       Return to office too
-                      <span className="row-sub">For a there-and-back trip logged as one (×2)</span>
+                      <span className="row-sub">A there-and-back trip logged as one: both directions added</span>
                     </span>
                     <span className="switch">
                       <input type="checkbox" checked={roundTrip} onChange={(ev) => setRoundTrip(ev.target.checked)} />
@@ -340,14 +391,14 @@ export function TripForm() {
                     shortcuts={[
                       ...clients.map((c) => ({
                         label: c.name,
-                        sub: c.office_km !== null ? `Saved client · ${c.office_km.toFixed(1)} km from office` : 'Saved client',
+                        sub: c.office_km !== null ? `Saved client · ${c.office_km.toFixed(1)} km there${c.back_km !== null ? `, ${c.back_km.toFixed(1)} km back` : ''}` : 'Saved client',
                         place: { lat: c.lat, lng: c.lng },
                         named: true,
                       })),
                       ...(t && t.end_lat !== null && t.end_lng !== null ? [{ label: 'Where this trip ended', place: { lat: t.end_lat, lng: t.end_lng } }] : []),
                       ...(t && t.start_lat !== null && t.start_lng !== null ? [{ label: 'Where this trip started', place: { lat: t.start_lat, lng: t.start_lng } }] : []),
                     ]}
-                    onPick={(p) => void measure(p)}
+                    onPick={(p) => pickDest(p)}
                   />
                 ) : null}
                 {claimError ? (
@@ -358,7 +409,11 @@ export function TripForm() {
                 <div className="group-footer">
                   {office ? (
                     <>
-                      Measured by road from {office.label} to the destination{roundTrip ? ' and back' : ', one way'}, wherever you actually set off.
+                      {roundTrip
+                        ? `Measured by road ${office.label} → destination${outKm !== null ? ` (${outKm.toFixed(1)} km)` : ''} plus destination → ${office.label}${backKm !== null ? ` (${backKm.toFixed(1)} km)` : ''}.`
+                        : leg === 'out'
+                          ? `Measured by road from ${office.label} to the destination, wherever you actually set off.`
+                          : `Measured by road from the destination back to ${office.label}, wherever you actually end up.`}
                       {claimTyped !== null ? ' Your typed km is used instead.' : ''}
                       {!dest ? ' Without a destination, the km you drove is claimed.' : ''}
                     </>

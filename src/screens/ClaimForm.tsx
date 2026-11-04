@@ -52,7 +52,10 @@ export function ClaimForm() {
 
   function route(t: Trip): string {
     const to = t.dest_label ?? t.client ?? 'Destination';
-    if (t.claim_source === 'office' && office) return `${office.label} ${t.claim_return ? '↔' : '→'} ${to}`;
+    if (t.claim_source === 'office' && office) {
+      if (t.claim_return) return `${office.label} ↔ ${to}`;
+      return t.claim_leg === 'back' ? `${to} → ${office.label}` : `${office.label} → ${to}`;
+    }
     return to;
   }
 
