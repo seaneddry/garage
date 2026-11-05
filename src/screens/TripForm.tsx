@@ -12,6 +12,7 @@ import { parseAmount, rm } from '../lib/format';
 import { klDate } from '../lib/geo';
 import { tripKm } from '../lib/trips';
 import { basisLine, fuelBasis, fuelFor } from '../lib/fuelcost';
+import { unitLabel, useConsumptionUnit } from '../lib/units';
 import { shortDate } from '../lib/format';
 import { listCosts } from '../api';
 import type { Cost } from '../types';
@@ -45,6 +46,7 @@ export function TripForm() {
   const bump = useBump();
   const { vehicle } = useVehicle();
   const costs = useQuery(() => (vehicle ? listCosts(vehicle.id) : Promise.resolve([] as Cost[])), [vehicle?.id]);
+  const unit = useConsumptionUnit();
   const existing = useQuery(() => (isNew ? Promise.resolve(null) : getTrip(id!)), [id]);
   const readings = useQuery(() => (isNew && vehicle ? listReadings(vehicle.id) : Promise.resolve([])), [isNew, vehicle?.id]);
 
@@ -560,13 +562,13 @@ export function TripForm() {
                     {drivenKm === null
                       ? 'Add the distance to see the fuel it used.'
                       : basis.l100 === null
-                        ? 'Needs a consumption figure: log full-tank fill-ups with the odometer, or set a typical L/100 km on the car.'
+                        ? `Needs a consumption figure: log full-tank fill-ups with the odometer, or set a typical ${unitLabel(unit)} on the car.`
                         : 'Add a distance to estimate.'}
                   </span>
                 )}
               </div>
               <div className="group-footer">
-                {basisLine(basis, shortDate)}.
+                {basisLine(basis, shortDate, unit)}.
                 {vehicle ? (
                   <>
                     {' '}

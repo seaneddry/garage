@@ -240,7 +240,7 @@ export async function listExpenseDues(): Promise<ExpenseDue[]> {
 
 // ----------------------------------------------------------------- settings
 export async function getSettings(): Promise<Settings | null> {
-  const { data, error } = await supabase.from('garage_settings').select('tracking_from,claim_rate,shortcut_token,claim_name').maybeSingle();
+  const { data, error } = await supabase.from('garage_settings').select('tracking_from,claim_rate,shortcut_token,claim_name,consumption_unit').maybeSingle();
   fail(error);
   return data ? ({ ...data, claim_rate: num(data.claim_rate) } as Settings) : null;
 }

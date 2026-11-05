@@ -110,6 +110,8 @@ export interface Settings {
   shortcut_token: string | null;
   /** Name printed on the claim form. */
   claim_name: string | null;
+  /** How fuel consumption is shown: L/100 km or km/L. */
+  consumption_unit: 'l100' | 'kmpl';
 }
 
 export type PlaceKind = 'office' | 'home' | 'client' | 'other';

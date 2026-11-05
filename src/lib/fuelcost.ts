@@ -1,5 +1,6 @@
 import type { Cost, Vehicle } from '../types';
 import { fuelIntervals, per100 } from './stats';
+import { fmtUse, type ConsumptionUnit } from './units';
 
 /** How much fuel a car uses and what it costs per litre, with where each figure came from. */
 export interface FuelBasis {
@@ -74,13 +75,13 @@ export function fuelFor(km: number | null, b: FuelBasis): FuelEstimate | null {
   return { litres, cost: b.price !== null ? Math.round(litres * b.price * 100) / 100 : null };
 }
 
-/** "8.4 L/100 km from 6 fills · RM3.47/L last paid" */
-export function basisLine(b: FuelBasis, shortDate: (d: string) => string): string {
+/** "8.4 L/100 km measured over 1,200 km · RM3.47/L RON97, paid 28 Oct" */
+export function basisLine(b: FuelBasis, shortDate: (d: string) => string, unit: ConsumptionUnit = 'l100'): string {
   const use =
     b.l100Source === 'measured' && b.measured
-      ? `${b.l100!.toFixed(1)} L/100 km measured over ${Math.round(b.measured.km).toLocaleString('en-MY')} km`
+      ? `${fmtUse(b.l100, unit)} measured over ${Math.round(b.measured.km).toLocaleString('en-MY')} km`
       : b.l100Source === 'manual'
-        ? `${b.l100!.toFixed(1)} L/100 km (your figure)`
+        ? `${fmtUse(b.l100, unit)} (your figure)`
         : 'no consumption figure yet';
   const price =
     b.priceSource === 'last' && b.lastFill

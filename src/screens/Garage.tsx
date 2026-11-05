@@ -9,6 +9,7 @@ import { useQuery } from '../lib/useQuery';
 import { usePhotoUrl, useVehicle } from '../lib/vehicle';
 import { addMonths, longDate, monthLabel, monthStart, rm, rmShort, todayKL } from '../lib/format';
 import { change, fuelIntervals, latestReading, monthPeriod, per100, periodStats, yearPeriod } from '../lib/stats';
+import { fmtUse, inUnit, unitLabel, useConsumptionUnit, type ConsumptionUnit } from '../lib/units';
 import type { FuelInterval, PeriodStats } from '../lib/stats';
 import { daysText, km, kmText, reminderStatus } from '../lib/reminders';
 import type { Cost, ExpenseDue, Reading, Reminder, Vehicle } from '../types';
@@ -168,6 +169,7 @@ function CarCard({
   costs: Cost[];
 }) {
   const photo = usePhotoUrl(vehicle.photo_path);
+  const unit = useConsumptionUnit();
   const recent = per100(intervals.slice(-5));
   const lifetime = per100(intervals);
   const sub = [vehicle.variant, vehicle.year].filter(Boolean).join(' · ');
@@ -182,7 +184,7 @@ function CarCard({
           </h2>
           {sub ? <span className="car-sub">{sub}</span> : null}
         </div>
-        <Gauge value={recent} />
+        <Gauge value={recent} unit={unit} />
       </div>
 
       {photo ? (
@@ -202,7 +204,7 @@ function CarCard({
         </Link>
         <div className="car-pill">
           <span>AVG</span>
-          <strong className="num">{lifetime !== null ? `${lifetime.toFixed(1)} L/100` : '—'}</strong>
+          <strong className="num">{fmtUse(lifetime, unit, true)}</strong>
         </div>
       </div>
       {latest ? (
@@ -216,20 +218,20 @@ function CarCard({
   );
 }
 
-function Gauge({ value }: { value: number | null }) {
-  // 270° arc. Full at 5 L/100, empty at 15 L/100: a fuller ring means thriftier driving.
+function Gauge({ value, unit }: { value: number | null; unit: ConsumptionUnit }) {
+  // 270° arc. Full at 5 L/100 (20 km/L), empty at 15 L/100 (6.7 km/L): a fuller ring means thriftier driving.
   const r = 44;
   const arc = 2 * Math.PI * r * 0.75;
   const ratio = value === null ? 0 : Math.min(Math.max((15 - value) / 10, 0.05), 1);
   return (
-    <div className="gauge" role="img" aria-label={value === null ? 'Fuel use not measured yet' : `Recent fuel use ${value.toFixed(1)} litres per 100 km`}>
+    <div className="gauge" role="img" aria-label={value === null ? 'Fuel use not measured yet' : `Recent fuel use ${inUnit(value, unit).toFixed(1)} ${unit === 'kmpl' ? 'kilometres per litre' : 'litres per 100 km'}`}>
       <svg viewBox="0 0 104 104" aria-hidden="true">
         <circle className="gauge-track" cx="52" cy="52" r={r} strokeDasharray={`${arc} 999`} transform="rotate(135 52 52)" />
         <circle className="gauge-fill" cx="52" cy="52" r={r} strokeDasharray={`${arc * ratio} 999`} transform="rotate(135 52 52)" />
       </svg>
       <div className="gauge-text">
-        <strong className="num">{value === null ? '—' : value.toFixed(1)}</strong>
-        <span>L/100 KM</span>
+        <strong className="num">{value === null ? '—' : inUnit(value, unit).toFixed(1)}</strong>
+        <span>{unitLabel(unit).toUpperCase()}</span>
       </div>
       <div className="gauge-caption">{value === null ? 'needs 2 full fills' : 'last 5 fills'}</div>
     </div>
@@ -337,6 +339,7 @@ function NeedsDetails({ costs }: { costs: Cost[] }) {
 type Mode = 'month' | 'year';
 
 function Stats({ costs, readings, intervals }: { costs: Cost[]; readings: Reading[]; intervals: FuelInterval[] }) {
+  const unit = useConsumptionUnit();
   const thisMonth = monthStart(todayKL());
   const thisYear = Number(thisMonth.slice(0, 4));
   const [mode, setMode] = useState<Mode>('month');
@@ -376,7 +379,13 @@ function Stats({ costs, readings, intervals }: { costs: Cost[]; readings: Readin
 
       <div className="kpi-grid">
         <Stat label="Distance" value={s.distance !== null ? `${km(s.distance)} km` : '—'} delta={change(s.distance, p.distance)} neutral note={s.distance === null ? 'needs odometer readings' : undefined} />
-        <Stat label="Avg fuel" value={s.per100 !== null ? `${s.per100.toFixed(1)} L/100` : '—'} delta={change(s.per100, p.per100)} lowerIsBetter note={s.per100 === null ? 'needs full-tank fills' : undefined} />
+        <Stat
+          label="Avg fuel"
+          value={fmtUse(s.per100, unit, true)}
+          delta={change(s.per100 !== null ? inUnit(s.per100, unit) : null, p.per100 !== null ? inUnit(p.per100, unit) : null)}
+          lowerIsBetter={unit === 'l100'}
+          note={s.per100 === null ? 'needs full-tank fills' : undefined}
+        />
         <Stat label="Fuel cost" value={rm(s.fuelCost)} delta={change(s.fuelCost, p.fuelCost)} lowerIsBetter />
         <Stat label="Litres" value={s.litres > 0 ? `${s.litres.toFixed(1)} L` : '—'} note={`${s.fills} fill-up${s.fills === 1 ? '' : 's'}`} />
         <Stat label="Fuel per km" value={s.fuelPerKm !== null ? `RM${s.fuelPerKm.toFixed(2)}` : '—'} note="fuel only" />
@@ -470,11 +479,15 @@ function Breakdown({ s }: { s: PeriodStats }) {
 
 function Trend({ costs, intervals }: { costs: Cost[]; intervals: FuelInterval[] }) {
   const [view, setView] = useState<'spend' | 'fuel'>('spend');
+  const unit = useConsumptionUnit();
   const current = monthStart(todayKL());
   const months = Array.from({ length: 6 }, (_, i) => addMonths(current, i - 5));
   const values = months.map((m) => {
     const p = monthPeriod(m);
-    if (view === 'fuel') return per100(intervals.filter((i) => i.end_on >= p.from && i.end_on < p.to));
+    if (view === 'fuel') {
+      const v = per100(intervals.filter((i) => i.end_on >= p.from && i.end_on < p.to));
+      return v !== null ? inUnit(v, unit) : null;
+    }
     return costs.filter((c) => c.occurred_on >= p.from && c.occurred_on < p.to).reduce((t, c) => t + (c.amount ?? 0), 0);
   });
   const max = Math.max(...values.map((v) => v ?? 0), 1);
@@ -488,7 +501,7 @@ function Trend({ costs, intervals }: { costs: Cost[]; intervals: FuelInterval[] 
             Spend
           </button>
           <button aria-pressed={view === 'fuel'} onClick={() => setView('fuel')}>
-            L/100 km
+            {unitLabel(unit)}
           </button>
         </div>
       </div>

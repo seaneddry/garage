@@ -8,6 +8,7 @@ import { useQuery } from '../lib/useQuery';
 import { useVehicle } from '../lib/vehicle';
 import { addMonths, monthLabel, monthStart, rm, rmShort, shortDate, todayKL } from '../lib/format';
 import { fuelIntervals, monthPeriod, per100 } from '../lib/stats';
+import { fmtUse, inUnit, unitLabel, useConsumptionUnit } from '../lib/units';
 import type { FuelInterval } from '../lib/stats';
 import { km } from '../lib/reminders';
 import type { Cost } from '../types';
@@ -32,6 +33,7 @@ export function Fuel() {
   const { vehicle } = useVehicle();
   const costs = useQuery(() => (vehicle ? listCosts(vehicle.id) : Promise.resolve([] as Cost[])), [vehicle?.id]);
   const [view, setView] = useState<ChartView>('spend');
+  const unit = useConsumptionUnit();
 
   const d = useMemo(() => {
     const all = costs.data ?? [];
@@ -95,7 +97,10 @@ export function Fuel() {
     const p = monthPeriod(m);
     const inM = d.fills.filter((f) => f.occurred_on >= p.from && f.occurred_on < p.to);
     if (view === 'spend') return inM.reduce((t, f) => t + (f.amount ?? 0), 0);
-    if (view === 'use') return per100(d.intervals.filter((i) => i.end_on >= p.from && i.end_on < p.to));
+    if (view === 'use') {
+      const v = per100(d.intervals.filter((i) => i.end_on >= p.from && i.end_on < p.to));
+      return v !== null ? inUnit(v, unit) : null;
+    }
     const priced = inM.filter((f) => f.litres && f.amount !== null);
     const l = priced.reduce((t, f) => t + (f.litres ?? 0), 0);
     return l > 0 ? priced.reduce((t, f) => t + (f.amount ?? 0), 0) / l : null;
@@ -144,8 +149,8 @@ export function Fuel() {
             <div className="kpi-grid">
               <div className="kpi">
                 <div className="kpi-label">Last 90 days</div>
-                <div className="kpi-value num">{d.recentUse !== null ? `${d.recentUse.toFixed(1)} L/100` : '—'}</div>
-                <div className="kpi-note">{d.usual !== null ? `usual ${d.usual.toFixed(1)}` : 'needs 2 full fills'}</div>
+                <div className="kpi-value num">{fmtUse(d.recentUse, unit, true)}</div>
+                <div className="kpi-note">{d.usual !== null ? `usual ${inUnit(d.usual, unit).toFixed(1)}` : 'needs 2 full fills'}</div>
               </div>
               <div className="kpi">
                 <div className="kpi-label">Fuel per km</div>
@@ -175,7 +180,7 @@ export function Fuel() {
                   Spend
                 </button>
                 <button aria-pressed={view === 'use'} onClick={() => setView('use')}>
-                  L/100 km
+                  {unitLabel(unit)}
                 </button>
                 <button aria-pressed={view === 'price'} onClick={() => setView('price')}>
                   RM/litre
@@ -194,7 +199,7 @@ export function Fuel() {
                 })}
               </div>
               {view !== 'spend' && d.withDetails === 0 ? (
-                <div className="kpi-note">Fill-ups need litres (and odometer for L/100 km) to show here.</div>
+                <div className="kpi-note">Fill-ups need litres (and odometer for {unitLabel(unit)}) to show here.</div>
               ) : null}
             </div>
 
@@ -211,11 +216,11 @@ export function Fuel() {
                           {s.price !== null ? ` · RM${s.price.toFixed(2)}/L` : ''}
                         </span>
                       </span>
-                      <span className="row-value num">{s.use !== null ? `${s.use.toFixed(1)} L/100` : '—'}</span>
+                      <span className="row-value num">{fmtUse(s.use, unit, true)}</span>
                     </div>
                   ))}
                 </div>
-                <div className="group-footer">L/100 km is credited to the station that filled the tank you drove on.</div>
+                <div className="group-footer">Consumption is credited to the station that filled the tank you drove on.</div>
               </section>
             ) : null}
 
@@ -247,7 +252,7 @@ export function Fuel() {
                         </span>
                         {use !== null ? (
                           <span className={`tx-sub ${diff !== null && Math.abs(diff) >= 0.03 ? (diff < 0 ? 'is-good-text' : 'is-bad-text') : ''}`}>
-                            {use.toFixed(1)} L/100 over {km(iv!.km)} km
+                            {fmtUse(use, unit, true)} over {km(iv!.km)} km
                             {diff !== null && Math.abs(diff) >= 0.03 ? ` · ${Math.abs(diff * 100).toFixed(0)}% ${diff < 0 ? 'better' : 'worse'} than usual` : ''}
                           </span>
                         ) : null}

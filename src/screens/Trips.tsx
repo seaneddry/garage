@@ -6,6 +6,7 @@ import { Empty, ErrorNotice, Loading } from '../components/States';
 import { useToast } from '../components/Toast';
 import { getSettings, listCosts, listSavedPlaces, listReadings, listTripExtras, listTrips, saveTrip } from '../api';
 import { fuelBasis, fuelFor } from '../lib/fuelcost';
+import { fmtUse, useConsumptionUnit } from '../lib/units';
 import type { Cost } from '../types';
 import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { useVehicle } from '../lib/vehicle';
@@ -150,6 +151,7 @@ export function Trips() {
   const work = inMonth.filter((t) => t.purpose === 'work');
   const costs = useQuery(() => (vehicle ? listCosts(vehicle.id) : Promise.resolve([] as Cost[])), [vehicle?.id]);
   const basis = fuelBasis(vehicle, costs.data);
+  const unit = useConsumptionUnit();
   const fuelOf = (t: Trip) => fuelFor(tripKm(t), basis);
   const fuelSum = (list: Trip[]) => list.reduce((sum, t) => sum + (fuelOf(t)?.cost ?? 0), 0);
   const fuelWork = fuelSum(work);
@@ -343,7 +345,7 @@ export function Trips() {
               ) : null}
             </div>
             <div className="group-footer">
-              From the km driven at {basis.l100.toFixed(1)} L/100 km and RM{basis.price.toFixed(2)}/L. Trips without a distance aren't counted.
+              From the km driven at {fmtUse(basis.l100, unit)} and RM{basis.price.toFixed(2)}/L. Trips without a distance aren't counted.
             </div>
           </section>
         ) : null}
@@ -401,33 +403,6 @@ export function Trips() {
                   </Link>
                 );
               })}
-            </div>
-          </section>
-        ) : null}
-        {inMonth.length > 0 && basis.l100 !== null && basis.price !== null ? (
-          <section className="group">
-            <div className="group-header">Fuel used (estimate)</div>
-            <div className="group-body">
-              <div className="row">
-                <span className="row-label">Work trips</span>
-                <span className="row-value num">≈ {rm(fuelWork)}</span>
-              </div>
-              <div className="row">
-                <span className="row-label">Private trips</span>
-                <span className="row-value num">≈ {rm(fuelPrivate)}</span>
-              </div>
-              {work.length > 0 && rate !== null ? (
-                <div className="row">
-                  <span className="row-label">Mileage claim vs work fuel</span>
-                  <span className={`row-value num ${sum('mileage') >= fuelWork ? 'is-good-text' : 'is-bad-text'}`}>
-                    {sum('mileage') >= fuelWork ? '+' : '−'}
-                    {rm(Math.abs(sum('mileage') - fuelWork))}
-                  </span>
-                </div>
-              ) : null}
-            </div>
-            <div className="group-footer">
-              From the km driven at {basis.l100.toFixed(1)} L/100 km and RM{basis.price.toFixed(2)}/L. Trips without a distance aren't counted.
             </div>
           </section>
         ) : null}

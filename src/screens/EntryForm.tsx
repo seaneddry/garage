@@ -422,7 +422,7 @@ export function EntryForm() {
                     <label className="row">
                       <span className="row-label">
                         Filled to full
-                        <span className="row-sub">Needed for accurate L/100 km</span>
+                        <span className="row-sub">Needed to measure fuel consumption</span>
                       </span>
                       <span className="switch">
                         <input type="checkbox" checked={fullTank} onChange={(e) => setFullTank(e.target.checked)} />

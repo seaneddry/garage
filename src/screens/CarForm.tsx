@@ -8,6 +8,7 @@ import { useToast } from '../components/Toast';
 import { deleteVehicle, listCosts, removeVehiclePhoto, saveVehicle, setDefaultVehicle, uploadVehiclePhoto } from '../api';
 import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { fuelBasis } from '../lib/fuelcost';
+import { fmtUse, fromUnit, inUnit, unitLabel, useConsumptionUnit } from '../lib/units';
 import { shortDate } from '../lib/format';
 import type { Cost } from '../types';
 import { usePhotoUrl, useVehicle } from '../lib/vehicle';
@@ -34,6 +35,7 @@ export function CarForm() {
   const [priceText, setPriceText] = useState('');
   const costs = useQuery(() => (car ? listCosts(car.id) : Promise.resolve([] as Cost[])), [car?.id]);
   const basis = fuelBasis(car, costs.data);
+  const unit = useConsumptionUnit();
   const [grade, setGrade] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,13 +54,19 @@ export function CarForm() {
     setTank(car.tank_litres ? String(car.tank_litres) : '');
     setGrade(car.fuel_grade ?? '');
     setUseMode(car.consumption_mode);
-    setUseText(car.consumption_l100 !== null ? String(car.consumption_l100) : '');
     setPriceText(car.fuel_price !== null ? car.fuel_price.toFixed(2) : '');
   }, [car]);
 
+  // Typical consumption is shown in the chosen unit (also once the account's unit has loaded).
+  useEffect(() => {
+    if (car) setUseText(car.consumption_l100 !== null ? String(Math.round(inUnit(car.consumption_l100, unit) * 10) / 10) : '');
+  }, [car, unit]);
+
   const yearN = year.trim() === '' ? null : Number(year);
   const tankN = tank.trim() === '' ? null : Number(tank);
-  const useN = useText.trim() === '' ? null : Number(useText);
+  const typedUse = useText.trim() === '' ? null : Number(useText);
+  // Typed in the chosen unit, stored as L/100 km.
+  const useN = typedUse !== null && Number.isFinite(typedUse) && typedUse > 0 ? fromUnit(typedUse, unit) : typedUse;
   const priceN = priceText.trim() === '' ? null : Number(priceText);
   const valid =
     (useN === null || (Number.isFinite(useN) && useN > 0 && useN < 50)) &&
@@ -89,7 +97,7 @@ export function CarForm() {
           plate: plate.trim().toUpperCase() || null,
           tank_litres: tankN,
           fuel_grade: grade || null,
-          consumption_l100: useN !== null ? Math.round(useN * 10) / 10 : null,
+          consumption_l100: useN !== null ? Math.round(useN * 100) / 100 : null,
           consumption_mode: useMode,
           fuel_price: priceN !== null ? Math.round(priceN * 100) / 100 : null,
         },
@@ -272,10 +280,10 @@ export function CarForm() {
           </div>
           <div className="group-body">
             <label className="row-input">
-              <span className="row-label">Typical L/100 km</span>
+              <span className="row-label">Typical {unitLabel(unit)}</span>
               <input
                 inputMode="decimal"
-                placeholder={useMode === 'manual' ? 'e.g. 7.5' : 'Optional'}
+                placeholder={useMode === 'manual' ? (unit === 'kmpl' ? 'e.g. 13.0' : 'e.g. 7.5') : 'Optional'}
                 value={useText}
                 onChange={(e) => setUseText(e.target.value)}
               />
@@ -288,7 +296,7 @@ export function CarForm() {
           <div className="group-footer">
             {useMode === 'auto'
               ? basis.measured
-                ? `Measured: ${basis.measured.l100.toFixed(1)} L/100 km over your last ${basis.measured.fills} full-tank fills (${Math.round(basis.measured.km).toLocaleString('en-MY')} km). Used for trip estimates.`
+                ? `Measured: ${fmtUse(basis.measured.l100, unit)} over your last ${basis.measured.fills} full-tank fills (${Math.round(basis.measured.km).toLocaleString('en-MY')} km). Used for trip estimates.`
                 : 'Measured from full-tank fill-ups with odometer readings once there are about 300 km of them. Until then, the typical figure above is used: take it from the car\'s trip computer.'
               : 'Trip estimates use your figure, even when fill-ups give a different one.'}{' '}
             {basis.priceSource === 'last' && basis.lastFill

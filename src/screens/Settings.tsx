@@ -13,6 +13,7 @@ import { KIND_LABEL } from '../lib/kinds';
 import { klDate, minutesBetween } from '../lib/geo';
 import { tripKm } from '../lib/trips';
 import { claimKm, officeOf } from '../lib/places';
+import { rememberUnit, useConsumptionUnit, type ConsumptionUnit } from '../lib/units';
 
 const EXPENSES_URL = 'https://seaneddry.github.io/expense-tracker/';
 
@@ -29,6 +30,9 @@ export function Settings() {
   const office = officeOf(places.data);
   const clientCount = (places.data ?? []).filter((p) => p.kind === 'client').length;
   const [claimName, setClaimName] = useState('');
+  const savedUnit = useConsumptionUnit();
+  const [unit, setUnit] = useState<ConsumptionUnit>(savedUnit);
+  useEffect(() => setUnit(savedUnit), [savedUnit]);
 
   useEffect(() => {
     if (settings.data) {
@@ -46,6 +50,18 @@ export function Settings() {
       await saveSettings({ claim_rate: n });
       bump();
       toast('Claim rate saved');
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  }
+
+  async function saveUnit(u: ConsumptionUnit) {
+    if (u === unit) return;
+    setUnit(u);
+    rememberUnit(u);
+    try {
+      await saveSettings({ consumption_unit: u });
+      bump();
     } catch (e) {
       toast(errorMessage(e));
     }
@@ -152,6 +168,21 @@ export function Settings() {
               </span>
               <span className="row-label">Add a car</span>
             </Link>
+          </div>
+        </section>
+
+        <section className="group">
+          <div className="group-header">Fuel consumption in</div>
+          <div className="segmented segmented-2" role="group" aria-label="Fuel consumption unit">
+            <button aria-pressed={unit === 'l100'} onClick={() => void saveUnit('l100')}>
+              L/100 km
+            </button>
+            <button aria-pressed={unit === 'kmpl'} onClick={() => void saveUnit('kmpl')}>
+              km/L
+            </button>
+          </div>
+          <div className="group-footer">
+            {unit === 'kmpl' ? 'Kilometres per litre: higher is better.' : 'Litres per 100 km: lower is better.'} Used everywhere in the app, for your account.
           </div>
         </section>
 
