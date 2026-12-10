@@ -180,6 +180,8 @@ export interface Trip {
   claim_leg: 'out' | 'back' | null;
   /** Tagged Work because it started or ended at a saved client. */
   auto_tagged: boolean;
+  /** Ended in the app (no "enter the odometer" notification) or by the shortcut. */
+  ended_via: 'app' | 'shortcut' | null;
 }
 
 export type TripInput = Omit<Trip, 'id' | 'source'>;

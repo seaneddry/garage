@@ -2,7 +2,8 @@
 //
 // Two ways in:
 //  - A signed-in user (browser): action "public-key" or "test".
-//  - The daily cron job (header x-cron-secret): action "run".
+//  - The server (header x-cron-secret): action "run" from the daily cron job, or
+//    "trip-ended" from the database when a trip ends without an end odometer.
 // Uses the same VAPID keys and cron secret as the Expense Tracker's "push" function
 // (public.push_config, readable only by the service role), but Garage's own subscriptions.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -149,17 +150,46 @@ async function runAlerts(cfg: Cfg) {
   return { due: due.length, users: byUser.size, notifications };
 }
 
+/** "Trip done · 12.4 km": tap opens the trip with the end odometer box ready. */
+async function tripEnded(tripId: string, cfg: Cfg) {
+  const { data: t } = await admin
+    .from('garage_trips')
+    .select('id,user_id,started_at,ended_at,distance_km,start_odo,end_odo,purpose,client,dest_label')
+    .eq('id', tripId)
+    .maybeSingle();
+  if (!t || !t.ended_at || t.end_odo !== null) return { sent: 0, skipped: 'no trip, or odometer already in' };
+  const { data: subs } = await admin.from('garage_push_subscriptions').select('id,endpoint,p256dh,auth').eq('user_id', t.user_id);
+  if (!subs || subs.length === 0) return { sent: 0, skipped: 'no devices' };
+
+  const dist = t.distance_km !== null ? Number(t.distance_km) : null;
+  const mins = Math.round((Date.parse(t.ended_at) - Date.parse(t.started_at)) / 60000);
+  const facts = [dist !== null && dist > 0 ? `${dist.toFixed(1)} km` : null, mins > 0 ? `${mins} min` : null].filter(Boolean).join(' · ');
+  const where = t.purpose === 'work' ? `Work trip${t.client || t.dest_label ? `, ${t.client ?? t.dest_label}` : ''}. ` : '';
+  const sent = await sendAll(
+    subs as Sub[],
+    {
+      title: facts ? `Trip done · ${facts}` : 'Trip done',
+      body: `${where}Enter the odometer reading.`,
+      url: `trips/${t.id}?odo=1`,
+      tag: `garage-trip-${t.id}`,
+    },
+    cfg,
+  );
+  return { sent };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
 
   try {
-    const body = (await req.json().catch(() => ({}))) as { action?: string };
+    const body = (await req.json().catch(() => ({}))) as { action?: string; trip_id?: string };
 
     const secret = req.headers.get('x-cron-secret');
     if (secret) {
       const cfg = await loadConfig();
       if (secret !== cfg.cron_secret) return json({ error: 'Unauthorized' }, 401);
+      if (body.action === 'trip-ended' && body.trip_id) return json(await tripEnded(body.trip_id, cfg));
       if (body.action !== 'run') return json({ error: 'Unknown action' }, 400);
       return json(await runAlerts(cfg));
     }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Screen } from '../components/Screen';
 import { ConfirmSheet } from '../components/ConfirmSheet';
 import { ErrorNotice, Loading } from '../components/States';
@@ -40,6 +40,10 @@ function int(v: string): number | null {
 
 export function TripForm() {
   const { id } = useParams();
+  // From the "Trip done, enter the odometer reading" notification.
+  const [params] = useSearchParams();
+  const askOdo = params.get('odo') === '1';
+  const endOdoRef = useRef<HTMLInputElement>(null);
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
   const toast = useToast();
@@ -274,6 +278,17 @@ export function TripForm() {
 
   const t = existing.data;
   const waiting = !isNew && !t && !existing.error;
+
+  // Opened from the notification: bring the end odometer box into view, ready to type.
+  const odoShown = useRef(false);
+  useEffect(() => {
+    if (!askOdo || !t || odoShown.current) return;
+    odoShown.current = true;
+    window.setTimeout(() => {
+      endOdoRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      endOdoRef.current?.focus({ preventScroll: true });
+    }, 350);
+  }, [askOdo, t]);
   const rate = settings.data?.claim_rate ?? null;
   const claimNowKm = claimTyped ?? (dest ? fromOffice : null) ?? (t ? tripKm(t) : fromOdo) ?? 0;
   const drivenKm = distN ?? fromOdo ?? t?.distance_km ?? null;
@@ -302,6 +317,15 @@ export function TripForm() {
         {waiting ? <Loading /> : null}
         {!waiting ? (
           <>
+            {askOdo && t && t.end_odo === null ? (
+              <div className="notice notice-ask">
+                <Icon name="gauge" size={20} />
+                <span>
+                  <strong>Trip done.</strong> Enter the end odometer below
+                  {t.start_odo !== null ? ` (it started at ${t.start_odo.toLocaleString('en-MY')} km)` : ''}, then Save.
+                </span>
+              </div>
+            ) : null}
             {t?.auto_tagged && t.purpose === 'work' && purpose === 'work' ? (
               <div className="notice notice-auto">
                 <Icon name="check" size={20} />
@@ -528,9 +552,9 @@ export function TripForm() {
                   <span className="row-label">Start odometer</span>
                   <input inputMode="numeric" placeholder="km" value={startOdo} onChange={(ev) => setStartOdo(ev.target.value)} />
                 </label>
-                <label className="row-input">
+                <label className={`row-input ${askOdo && !endOdo ? 'row-ask' : ''}`}>
                   <span className="row-label">End odometer</span>
-                  <input inputMode="numeric" placeholder="km" value={endOdo} onChange={(ev) => setEndOdo(ev.target.value)} />
+                  <input ref={endOdoRef} inputMode="numeric" placeholder="km" value={endOdo} onChange={(ev) => setEndOdo(ev.target.value)} />
                 </label>
               </div>
               <div className="group-footer">

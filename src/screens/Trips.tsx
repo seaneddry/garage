@@ -127,6 +127,8 @@ export function Trips() {
         distance_source: 'gps',
         end_lat: end?.lat ?? null,
         end_lng: end?.lng ?? null,
+        // Already in the app: no "trip done, enter the odometer" notification.
+        ended_via: 'app',
       });
       const id = live.id;
       writeLive(null);
