@@ -8,6 +8,7 @@ import { ErrorNotice, Loading } from '../components/States';
 import { useToast } from '../components/Toast';
 import { getSettings, newShortcutToken } from '../api';
 import { errorMessage, useQuery } from '../lib/useQuery';
+import { useGoBack } from '../lib/useGoBack';
 
 const ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/garage-shortcut`;
 
@@ -53,6 +54,7 @@ function Request({ action, extra }: { action: string; extra?: ReactNode }) {
 
 export function Shortcuts() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const settings = useQuery(getSettings, []);
   const [confirm, setConfirm] = useState(false);
@@ -80,7 +82,7 @@ export function Shortcuts() {
       title="Shortcuts"
       compact
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>

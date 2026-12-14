@@ -17,6 +17,7 @@ import { shareOrDownload, toCsv } from '../lib/csv';
 import { tripKm } from '../lib/trips';
 import { claimKm, needsRemeasure, officeClaim, officeOf, tripClaim, tripDestination, tripLeg } from '../lib/places';
 import type { Trip } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 const LIVE_KEY = 'garage.liveTrip';
 
@@ -47,6 +48,7 @@ function writeLive(v: Live | null) {
 
 export function Trips() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const { vehicle } = useVehicle();
@@ -236,7 +238,7 @@ export function Trips() {
       title="Trips"
       compact
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>

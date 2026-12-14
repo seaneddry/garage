@@ -9,9 +9,11 @@ import { useVehicle } from '../lib/vehicle';
 import { longDate, todayKL } from '../lib/format';
 import { latestReading } from '../lib/stats';
 import { km } from '../lib/reminders';
+import { useGoBack } from '../lib/useGoBack';
 
 export function Odometer() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const { vehicle } = useVehicle();
@@ -34,7 +36,7 @@ export function Odometer() {
       await addReading(vehicle.id, date, n);
       bump();
       toast(`Odometer ${km(n)} km`);
-      navigate(-1);
+      goBack();
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -47,7 +49,7 @@ export function Odometer() {
       compact
       className="screen-form"
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           Cancel
         </button>
       }

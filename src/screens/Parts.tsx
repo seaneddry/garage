@@ -9,6 +9,7 @@ import { useVehicle } from '../lib/vehicle';
 import { longDate, rm } from '../lib/format';
 import { km } from '../lib/reminders';
 import type { Cost, PartLine } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 interface Group {
   key: string;
@@ -24,6 +25,7 @@ function norm(name: string): string {
 /** What each part and job cost every time, so a quote can be compared with last time. */
 export function Parts() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { vehicle } = useVehicle();
   const vid = vehicle?.id ?? '';
   const lines = useQuery(() => (vid ? listPartLines(vid) : Promise.resolve([] as PartLine[])), [vid]);
@@ -73,7 +75,7 @@ export function Parts() {
       title="Part prices"
       compact
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>

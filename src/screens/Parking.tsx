@@ -10,9 +10,11 @@ import { usePhotoUrl, useVehicle } from '../lib/vehicle';
 import { ago, currentFix, mapLinks, timeLabel } from '../lib/geo';
 import { prepareFile } from '../lib/scan';
 import type { Parking as Spot } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 export function Parking() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const { vehicle } = useVehicle();
@@ -45,7 +47,7 @@ export function Parking() {
       title="Parking"
       compact
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>

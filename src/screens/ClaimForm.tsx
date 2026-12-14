@@ -10,6 +10,7 @@ import { monthPeriod } from '../lib/stats';
 import { klDate } from '../lib/geo';
 import { claimKm, officeOf, tripClaim } from '../lib/places';
 import type { Trip } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 /**
  * One month's mileage, toll and parking claim, laid out to print or save as PDF and submit.
@@ -28,6 +29,7 @@ function shortDay(d: string): string {
 export function ClaimForm() {
   const { month: ym } = useParams();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { vehicle } = useVehicle();
   const month = `${ym ?? todayKL().slice(0, 7)}-01`;
   const period = monthPeriod(month);
@@ -62,7 +64,7 @@ export function ClaimForm() {
   return (
     <div className="report">
       <div className="report-bar no-print">
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>

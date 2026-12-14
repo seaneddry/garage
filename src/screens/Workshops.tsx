@@ -5,9 +5,11 @@ import { Empty, ErrorNotice, Loading } from '../components/States';
 import { listWorkshops } from '../api';
 import { useQuery } from '../lib/useQuery';
 import { mapsLinks, telLink, waLink } from '../lib/booking';
+import { useGoBack } from '../lib/useGoBack';
 
 export function Workshops() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const workshops = useQuery(listWorkshops, []);
 
   return (
@@ -15,7 +17,7 @@ export function Workshops() {
       title="Workshops"
       compact
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>

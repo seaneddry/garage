@@ -7,11 +7,13 @@ import { useToast } from '../components/Toast';
 import { deleteWorkshop, getWorkshop, saveWorkshop } from '../api';
 import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { waNumber } from '../lib/booking';
+import { useGoBack } from '../lib/useGoBack';
 
 export function WorkshopForm() {
   const { id } = useParams();
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const existing = useQuery(() => (isNew ? Promise.resolve(null) : getWorkshop(id!)), [id]);
@@ -54,7 +56,7 @@ export function WorkshopForm() {
       });
       bump();
       toast('Saved');
-      navigate(-1);
+      goBack();
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -84,7 +86,7 @@ export function WorkshopForm() {
       compact
       className="screen-form"
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           Cancel
         </button>
       }

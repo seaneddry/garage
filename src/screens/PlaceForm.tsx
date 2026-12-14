@@ -11,6 +11,7 @@ import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { mapLinks } from '../lib/geo';
 import { officeOf, roadKm, type PlaceHit } from '../lib/places';
 import type { Place } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 const KIND_TITLE: Record<Place['kind'], string> = { office: 'Office', home: 'Home', client: 'Client', other: 'Not work' };
 const RADII = [100, 200, 500];
@@ -20,6 +21,7 @@ export function PlaceForm() {
   const isNew = !id || id === 'new';
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const places = useQuery(listSavedPlaces, []);
@@ -103,7 +105,7 @@ export function PlaceForm() {
           return;
         }
       }
-      navigate(-1);
+      goBack();
     } catch (e) {
       const msg = errorMessage(e);
       setError(/one_office|one_home/.test(msg) ? `You already have a ${kind}. Edit that one instead.` : msg);
@@ -120,7 +122,7 @@ export function PlaceForm() {
     } catch (e) {
       toast(errorMessage(e));
     }
-    navigate(-1);
+    goBack();
   }
 
   async function remove() {
@@ -129,7 +131,7 @@ export function PlaceForm() {
       await deletePlace(id!);
       bump();
       toast('Place removed');
-      navigate(-1);
+      goBack();
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -146,7 +148,7 @@ export function PlaceForm() {
       compact
       className="screen-form"
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           Cancel
         </button>
       }
@@ -268,7 +270,7 @@ export function PlaceForm() {
           title={`${pastTrips.n} earlier Private trip${pastTrips.n === 1 ? '' : 's'} started or ended here. Tag ${pastTrips.n === 1 ? 'it' : 'them'} as Work?`}
           confirmLabel={`Tag ${pastTrips.n} as Work`}
           onConfirm={() => void tagPast()}
-          onCancel={() => navigate(-1)}
+          onCancel={() => goBack()}
         />
       ) : null}
     </Screen>

@@ -9,6 +9,7 @@ import { longDate, rm, todayKL } from '../lib/format';
 import { KIND_LABEL } from '../lib/kinds';
 import { km } from '../lib/reminders';
 import type { Cost, PartLine, Reading } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 /**
  * A clean, printable service history for selling the car or a warranty claim.
@@ -16,6 +17,7 @@ import type { Cost, PartLine, Reading } from '../types';
  */
 export function Report() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { vehicle } = useVehicle();
   const vid = vehicle?.id ?? '';
   const costs = useQuery(() => (vid ? listCosts(vid) : Promise.resolve([] as Cost[])), [vid]);
@@ -65,7 +67,7 @@ export function Report() {
   return (
     <div className="report">
       <div className="report-bar no-print">
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>

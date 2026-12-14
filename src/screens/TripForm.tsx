@@ -20,6 +20,7 @@ import { latestReading } from '../lib/stats';
 import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { useVehicle } from '../lib/vehicle';
 import { mapLinks } from '../lib/geo';
+import { useGoBack } from '../lib/useGoBack';
 
 /** ISO timestamp -> value for <input type="datetime-local">, in Malaysia time. */
 function toLocalInput(iso: string | null): string {
@@ -46,6 +47,7 @@ export function TripForm() {
   const endOdoRef = useRef<HTMLInputElement>(null);
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const { vehicle } = useVehicle();
@@ -229,7 +231,7 @@ export function TripForm() {
       });
       bump();
       toast('Saved');
-      navigate(-1);
+      goBack();
     } catch (err) {
       setError(errorMessage(err));
       setBusy(false);
@@ -302,7 +304,7 @@ export function TripForm() {
       compact
       className="screen-form"
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           Cancel
         </button>
       }

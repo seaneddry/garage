@@ -13,11 +13,13 @@ import { shortDate } from '../lib/format';
 import type { Cost } from '../types';
 import { usePhotoUrl, useVehicle } from '../lib/vehicle';
 import { FUEL_GRADES } from '../lib/kinds';
+import { useGoBack } from '../lib/useGoBack';
 
 export function CarForm() {
   const { id } = useParams();
   const isNew = !id || id === 'new';
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const { vehicles, reload } = useVehicle();
@@ -105,7 +107,7 @@ export function CarForm() {
       );
       refresh();
       toast('Saved');
-      navigate(-1);
+      goBack();
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -176,7 +178,7 @@ export function CarForm() {
 
   if (!isNew && !car) {
     return (
-      <Screen title="Car" compact className="screen-form" left={<button className="nav-button" onClick={() => navigate(-1)}>Back</button>}>
+      <Screen title="Car" compact className="screen-form" left={<button className="nav-button" onClick={() => goBack()}>Back</button>}>
         <main className="page stack">
           <ErrorNotice message="This car no longer exists." />
         </main>
@@ -190,7 +192,7 @@ export function CarForm() {
       compact
       className="screen-form"
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           Cancel
         </button>
       }

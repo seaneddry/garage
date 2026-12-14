@@ -11,10 +11,12 @@ import { latestReading } from '../lib/stats';
 import { daysText, kmText, reminderStatus } from '../lib/reminders';
 import { bookingMessage, telLink, waLink } from '../lib/booking';
 import type { Lang } from '../lib/booking';
+import { useGoBack } from '../lib/useGoBack';
 
 /** Set appointment: pick a workshop and the jobs, then send a ready-made WhatsApp message. */
 export function Book() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const [params] = useSearchParams();
   const from = params.get('reminder');
@@ -91,7 +93,7 @@ export function Book() {
       compact
       className="screen-form"
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           Cancel
         </button>
       }

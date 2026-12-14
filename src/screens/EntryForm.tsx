@@ -15,6 +15,7 @@ import { km } from '../lib/reminders';
 import { foundText, prepareFile, removeReceiptFile, samePlate, scanFile, uploadReceipt } from '../lib/scan';
 import { usePhotoUrl } from '../lib/vehicle';
 import type { Cost, EntryItem, EntryKind, ScanResult } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 interface ItemDraft {
   key: number;
@@ -38,6 +39,7 @@ export function EntryForm() {
   const { id, transactionId } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const { vehicle: currentVehicle, vehicles } = useVehicle();
@@ -198,7 +200,7 @@ export function EntryForm() {
 
   function leave() {
     void Promise.all(uploadedHere.current.map(removeReceiptFile));
-    if (window.history.length > 1) navigate(-1);
+    if (window.history.length > 1) goBack();
     else navigate('/', { replace: true });
   }
 

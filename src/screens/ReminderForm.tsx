@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast';
 import { deleteReminder, getReminder, saveReminder } from '../api';
 import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { useVehicle } from '../lib/vehicle';
+import { useGoBack } from '../lib/useGoBack';
 
 const PRESETS = [
   { name: 'Engine oil & filter', match: '(oil|minyak hitam)' },
@@ -25,6 +26,7 @@ function int(v: string): number | null {
 export function ReminderForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const { vehicle } = useVehicle();
@@ -86,7 +88,7 @@ export function ReminderForm() {
       });
       bump();
       toast('Saved');
-      navigate(-1);
+      goBack();
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
@@ -116,7 +118,7 @@ export function ReminderForm() {
       compact
       className="screen-form"
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           Cancel
         </button>
       }

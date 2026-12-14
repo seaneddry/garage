@@ -12,6 +12,7 @@ import { fmtUse, inUnit, unitLabel, useConsumptionUnit } from '../lib/units';
 import type { FuelInterval } from '../lib/stats';
 import { km } from '../lib/reminders';
 import type { Cost } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 type ChartView = 'spend' | 'use' | 'price';
 
@@ -30,6 +31,7 @@ function daysAgoIso(n: number): string {
 
 export function Fuel() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const { vehicle } = useVehicle();
   const costs = useQuery(() => (vehicle ? listCosts(vehicle.id) : Promise.resolve([] as Cost[])), [vehicle?.id]);
   const [view, setView] = useState<ChartView>('spend');
@@ -113,7 +115,7 @@ export function Fuel() {
       title="Fuel"
       compact
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>

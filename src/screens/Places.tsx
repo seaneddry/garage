@@ -9,6 +9,7 @@ import { errorMessage, useBump, useQuery } from '../lib/useQuery';
 import { useVehicle } from '../lib/vehicle';
 import { placeName, roadKm, suggestPlaces, type Suggestion } from '../lib/places';
 import type { Place, Trip } from '../types';
+import { useGoBack } from '../lib/useGoBack';
 
 function newPlaceUrl(kind: Place['kind'], s?: { lat: number; lng: number; name?: string }) {
   const q = new URLSearchParams({ kind });
@@ -23,6 +24,7 @@ function newPlaceUrl(kind: Place['kind'], s?: { lat: number; lng: number; name?:
 /** Office, home and clients: where work trips are measured from and tagged by. */
 export function Places() {
   const navigate = useNavigate();
+  const goBack = useGoBack();
   const toast = useToast();
   const bump = useBump();
   const { vehicle } = useVehicle();
@@ -97,7 +99,7 @@ export function Places() {
       title="Places"
       compact
       left={
-        <button className="nav-button" onClick={() => navigate(-1)}>
+        <button className="nav-button" onClick={() => goBack()}>
           <Icon name="chevron-left" size={22} />
           Back
         </button>
